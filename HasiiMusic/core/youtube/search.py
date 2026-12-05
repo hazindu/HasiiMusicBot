@@ -174,7 +174,9 @@ class Searcher:
                 return fresh
 
         is_link = self.valid(query)
-        vid = self.video_id(query) if is_link or _BARE_ID_RE.fullmatch(query) else None
+        # An 11-character word may be a video ID or just a search (e.g. a name)
+        bare = not is_link and bool(_BARE_ID_RE.fullmatch(query))
+        vid = self.video_id(query) if is_link or bare else None
 
         if music and not is_link and not vid and not query.lower().endswith("audio"):
             query = f"{query} Official Audio"
@@ -190,7 +192,7 @@ class Searcher:
                 # oEmbed can't tell live streams apart, so leave /live/ links to yt-dlp
                 if track is None and "/live/" not in query:
                     track = await self._oembed_track(vid, m_id)
-                if track is None:
+                if track is None and not bare:
                     data = await self._ytdlp_info(f"https://www.youtube.com/watch?v={vid}", "in_playlist")
                     if data:
                         track = _track_from_ytdlp(data, m_id, f"https://www.youtube.com/watch?v={vid}")
@@ -199,7 +201,8 @@ class Searcher:
                 data = await self._ytdlp_info(query, "in_playlist")
                 if data:
                     track = _track_from_ytdlp(data, m_id, query)
-            else:
+            # Plain searches, and 11-character words that turned out not to be an ID
+            if track is None and not is_link:
                 results = await self._pyyt_results(query, 1)
                 if results:
                     track = _track_from_pyyt(results[0], m_id)
