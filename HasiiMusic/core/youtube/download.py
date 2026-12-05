@@ -18,6 +18,7 @@ from typing import Optional
 import yt_dlp
 from HasiiMusic import config, logger
 from .network import ytdlp_network_opts
+from .soundcloud import SoundCloudFallback
 
 class Downloader:
     def __init__(self, cookies_manager, storage_manager, searcher):
@@ -31,6 +32,8 @@ class Downloader:
         # video_id -> time YouTube last refused it with the bot check.
         # Retrying right away only gets the IP/cookies flagged faster.
         self._bot_blocked: dict[str, float] = {}
+        # Used when YouTube refuses an audio download
+        self._soundcloud = SoundCloudFallback(storage_manager)
 
     BOT_BLOCK_COOLDOWN = 300  # seconds
 
@@ -67,6 +70,12 @@ class Downloader:
                 logger.warning(f"Failed to lazily resolve '{video_id}': {e}")
                 return None
 
+        result = await self._download_youtube(video_id, is_live, video)
+        if result or is_live or video:
+            return result
+        return await self._soundcloud.fetch(video_id)
+
+    async def _download_youtube(self, video_id: str, is_live: bool, video: bool) -> Optional[str]:
         url = "https://www.youtube.com/watch?v=" + video_id
 
         blocked_at = self._bot_blocked.get(video_id)
