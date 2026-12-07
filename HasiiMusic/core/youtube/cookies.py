@@ -5,20 +5,49 @@
 # Features:
 # - Downloads cookies from an external raw URL
 # - Caches and randomizes cookies for requests
+# - Hands each yt-dlp run a private copy of the cookie file. yt-dlp rewrites
+#   the cookie file it is given when it finishes, so parallel runs sharing one
+#   file overwrite each other, and one response that clears the login would
+#   leave every later request with dead cookies.
 # ==============================================================================
 
 import os
 import random
+import shutil
+import tempfile
+import time
 from urllib.parse import urlparse
 
 import aiohttp
-from HasiiMusic import logger
+from HasiiMusic import config, logger
+
+_TEMP_DIR = os.path.join(tempfile.gettempdir(), "hasii-cookie-copies")
+_TEMP_MAX_AGE = 1800  # seconds a private copy is kept (downloads are far shorter)
 
 class CookieManager:
     def __init__(self):
         self.cookies = []  # List of available cookie files
         self.checked = False  # Whether cookies directory has been checked
         self.warned = False  # Whether missing cookies warning has been shown
+        shutil.rmtree(_TEMP_DIR, ignore_errors=True)  # copies left by a previous run
+
+    @staticmethod
+    def _private_copy(path: str) -> str:
+        # A throwaway copy for one yt-dlp run; the original file is never rewritten
+        try:
+            os.makedirs(_TEMP_DIR, exist_ok=True)
+            now = time.time()
+            for name in os.listdir(_TEMP_DIR):
+                old = os.path.join(_TEMP_DIR, name)
+                if now - os.path.getmtime(old) > _TEMP_MAX_AGE:
+                    os.remove(old)
+            fd, copy = tempfile.mkstemp(prefix="cookies-", suffix=".txt", dir=_TEMP_DIR)
+            os.close(fd)
+            shutil.copyfile(path, copy)
+            return copy
+        except OSError as e:
+            logger.warning(f"Could not make a private cookie copy ({e}); using the file directly.")
+            return path
 
     def get_cookies(self):
         if not self.checked:
@@ -32,7 +61,10 @@ class CookieManager:
                 self.warned = True
                 logger.warning("Cookies are missing; downloads might fail.")
             return None
-        return f"HasiiMusic/cookies/{random.choice(self.cookies)}"
+        path = f"HasiiMusic/cookies/{random.choice(self.cookies)}"
+        if config.COOKIE_WRITE_BACK:
+            return path
+        return self._private_copy(path)
 
     @staticmethod
     def raw_url(url: str) -> str:

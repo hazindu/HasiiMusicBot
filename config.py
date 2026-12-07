@@ -61,6 +61,8 @@ class Config:
 
         # YOUTUBE COOKIES
         self.COOKIES_URL: List[str] = self._parse_cookies()
+        # True lets yt-dlp rewrite the cookie files it uses (the old behaviour)
+        self.COOKIE_WRITE_BACK: bool = self._str_to_bool(getenv("COOKIE_WRITE_BACK", "False"))
 
         # YOUTUBE ANTI-BOT
         # Proxy for all yt-dlp traffic, e.g. socks5://warp:1080 (Cloudflare WARP)
