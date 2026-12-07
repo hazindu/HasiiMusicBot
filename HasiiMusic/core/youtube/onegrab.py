@@ -4,7 +4,8 @@
 # Fetches YouTube audio through the OneGrab API instead of yt-dlp, so YouTube
 # never sees this server. Used only when ONEGRAB_API_KEY is set; if it fails
 # the bot falls back to yt-dlp, then SoundCloud. Audio only.
-# Get a key from @FallenApiBot on Telegram.
+# Get a key from @FallenApiBot on Telegram. ONEGRAB_API_KEY may list several
+# keys (space or comma separated); each request picks one of them at random.
 #
 # API: GET {API_URL}/api/track?url=<youtube url>   header X-API-Key
 #   -> {"cdnurl": "https://t.me/<channel>/<message id>" or a file URL, ...}
@@ -12,6 +13,7 @@
 
 import asyncio
 import os
+import random
 import re
 import time
 from pathlib import Path
@@ -36,19 +38,35 @@ class OneGrabApi:
     TIMEOUT = 180         # seconds for the whole request + file download
 
     def __init__(self):
-        self.api_key = config.ONEGRAB_API_KEY
+        self.keys = list(dict.fromkeys(config.ONEGRAB_API_KEY.replace(",", " ").split()))
         self.api_url = config.ONEGRAB_API_URL.rstrip("/")
-        self._paused_until = 0.0
-        if self.api_key:
-            logger.info("🎵 OneGrab download API enabled (yt-dlp and SoundCloud as fallback).")
+        self._paused_until = 0.0  # the whole API (unreachable)
+        self._key_paused: dict[str, float] = {}  # single keys (refused)
+        if self.keys:
+            logger.info(
+                f"🎵 OneGrab download API enabled with {len(self.keys)} key(s) "
+                "(yt-dlp and SoundCloud as fallback)."
+            )
+
+    def _usable_keys(self) -> list[str]:
+        now = time.monotonic()
+        return [k for k in self.keys if now >= self._key_paused.get(k, 0.0)]
 
     @property
     def enabled(self) -> bool:
-        return bool(self.api_key) and time.monotonic() >= self._paused_until
+        return time.monotonic() >= self._paused_until and bool(self._usable_keys())
 
     def _pause(self, seconds: int, reason: str) -> None:
         self._paused_until = time.monotonic() + seconds
         logger.warning(f"⚠️ OneGrab API {reason}; paused for {seconds // 60} min.")
+
+    def _pause_key(self, key: str, reason: str) -> None:
+        self._key_paused[key] = time.monotonic() + self.REFUSED_PAUSE
+        # Keys are secrets: log only their position in the list
+        logger.warning(
+            f"⚠️ OneGrab key #{self.keys.index(key) + 1} {reason}; paused for "
+            f"{self.REFUSED_PAUSE // 60} min ({len(self._usable_keys())}/{len(self.keys)} keys usable)."
+        )
 
     async def download(self, video_id: str) -> Optional[str]:
         """Return the path of the downloaded audio, or None to fall back."""
@@ -62,12 +80,15 @@ class OneGrabApi:
             logger.warning(f"⚠️ OneGrab failed for {video_id}: {type(e).__name__}: {e}")
         return None
 
-    async def _download(self, video_id: str) -> Optional[str]:
-        async with aiohttp.ClientSession() as session:
+    async def _track(self, session: aiohttp.ClientSession, video_id: str) -> Optional[dict]:
+        # Random key per request; if one is refused, try the others
+        keys = self._usable_keys()
+        random.shuffle(keys)
+        for key in keys:
             async with session.get(
                 f"{self.api_url}/api/track",
                 params={"url": f"https://www.youtube.com/watch?v={video_id}"},
-                headers={"X-API-Key": self.api_key},
+                headers={"X-API-Key": key},
             ) as resp:
                 try:
                     data = await resp.json(content_type=None)
@@ -76,11 +97,19 @@ class OneGrabApi:
                 if not isinstance(data, dict):
                     data = {}
                 if resp.status in (401, 402, 403, 429):
-                    self._pause(self.REFUSED_PAUSE, f"refused the request (HTTP {resp.status} {data.get('message', '')})")
-                    return None
+                    self._pause_key(key, f"was refused (HTTP {resp.status} {data.get('message', '')})")
+                    continue
                 if resp.status != 200:
                     logger.warning(f"⚠️ OneGrab HTTP {resp.status} for {video_id}: {data.get('message', '')}")
                     return None
+                return data
+        return None
+
+    async def _download(self, video_id: str) -> Optional[str]:
+        async with aiohttp.ClientSession() as session:
+            data = await self._track(session, video_id)
+            if data is None:
+                return None
 
             link = data.get("cdnurl") or ""
             if not link:
