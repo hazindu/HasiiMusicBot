@@ -73,6 +73,10 @@ class Config:
         # Play the song from SoundCloud when YouTube refuses the download
         self.SOUNDCLOUD_FALLBACK: bool = self._str_to_bool(getenv("SOUNDCLOUD_FALLBACK", "True"))
 
+        # OPTIONAL DOWNLOAD API (key from @FallenApiBot), tried before yt-dlp
+        self.ONEGRAB_API_KEY: str = getenv("ONEGRAB_API_KEY", "").strip()
+        self.ONEGRAB_API_URL: str = getenv("ONEGRAB_API_URL", "https://api.onegrab.fun").strip()
+
         # IMAGE URLS
         self.DEFAULT_THUMB: str = getenv(
             "DEFAULT_THUMB",

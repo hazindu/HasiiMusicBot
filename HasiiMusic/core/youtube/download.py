@@ -19,6 +19,7 @@ import yt_dlp
 from HasiiMusic import config, logger
 from .network import ytdlp_network_opts
 from .soundcloud import SoundCloudFallback
+from .onegrab import OneGrabApi
 
 class Downloader:
     def __init__(self, cookies_manager, storage_manager, searcher):
@@ -34,6 +35,9 @@ class Downloader:
         self._bot_blocked: dict[str, float] = {}
         # Used when YouTube refuses an audio download
         self._soundcloud = SoundCloudFallback(storage_manager)
+        # Optional download API, tried before yt-dlp for audio
+        self._onegrab = OneGrabApi()
+        self._api_locks: dict[str, asyncio.Lock] = {}
 
     BOT_BLOCK_COOLDOWN = 300  # seconds
 
@@ -70,10 +74,27 @@ class Downloader:
                 logger.warning(f"Failed to lazily resolve '{video_id}': {e}")
                 return None
 
+        if not is_live and not video and self._onegrab.enabled:
+            result = await self._download_api(video_id)
+            if result:
+                return result
+
         result = await self._download_youtube(video_id, is_live, video)
         if result or is_live or video:
             return result
         return await self._soundcloud.fetch(video_id)
+
+    async def _download_api(self, video_id: str) -> Optional[str]:
+        # One download per video at a time; reuse a file that is already there
+        async with self._api_locks.setdefault(video_id, asyncio.Lock()):
+            cached = self._storage.locate_download_file(video_id, video=False)
+            if cached and self._storage.is_valid_file(cached):
+                return cached
+            path = await self._onegrab.download(video_id)
+            if path and not self._storage.is_valid_file(path):
+                self._storage.delete_stub(path)
+                return None
+            return path
 
     async def _download_youtube(self, video_id: str, is_live: bool, video: bool) -> Optional[str]:
         url = "https://www.youtube.com/watch?v=" + video_id
