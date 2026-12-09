@@ -214,6 +214,10 @@ STRING_SESSION=
 
 # Essential
 COOKIE_URL=
+
+# Optional: OneGrab download API (see "YouTube Downloads" below)
+# Several keys can be listed, separated by spaces.
+ONEGRAB_API_KEY=
 ```
 
 | Variable | Description |
@@ -226,6 +230,41 @@ COOKIE_URL=
 | `LOGGER_ID` | Group ID used for bot logs |
 | `STRING_SESSION` | Pyrogram String Session for the assistant account |
 | `COOKIE_URL` | YouTube cookies URL |
+| `ONEGRAB_API_KEY` | *(Optional)* OneGrab API key(s). Several keys can be separated by spaces; one is picked at random per download |
+
+---
+
+# 🎧 YouTube Downloads
+
+YouTube often blocks datacenter/VPS IPs with *"Sign in to confirm you're not a bot"*, and cookies can expire within hours. To keep songs playing, audio is fetched in this order:
+
+1. **Cache** – a file already in `downloads/`
+2. **OneGrab API** – used only when `ONEGRAB_API_KEY` is set; YouTube never sees your server
+3. **yt-dlp + cookies** – set `COOKIE_URL` (or use the sudo `/cookies` command)
+4. **SoundCloud** – automatic match by title and duration when YouTube refuses
+
+The bot does not need PO tokens, WARP or Docker helpers for this.
+
+## OneGrab API (recommended)
+
+1. Open **@FallenApiBot** on Telegram and get an API key.
+2. Add it to `.env`:
+
+```env
+ONEGRAB_API_KEY=your_key
+```
+
+Several keys (for a higher daily limit) go on one line:
+
+```env
+ONEGRAB_API_KEY=key1 key2 key3 key4
+```
+
+- Each request uses a random key; a key that is refused (limit reached/invalid) is skipped for 1 hour and the others are used.
+- When every key is refused the bot falls back to yt-dlp and then SoundCloud.
+- Keys are never written to the logs. Keep them only in `.env`.
+- Leave it empty to disable the API. Video playback always uses yt-dlp.
+- Optional: `ONEGRAB_API_URL` (default `https://api.onegrab.fun`), `SOUNDCLOUD_FALLBACK=False` to disable SoundCloud, `YT_PROXY` to route yt-dlp through a proxy.
 
 ---
 
