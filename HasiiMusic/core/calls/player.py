@@ -60,6 +60,8 @@ class CallPlayer:
             if not getattr(media, "thumbnail", None) and re.fullmatch(r"[A-Za-z0-9_-]{11}", media.id):
                 media.thumbnail = f"https://i.ytimg.com/vi/{media.id}/hqdefault.jpg"
             _thumb = await thumb.generate(media)
+        elif getattr(media, "is_radio", False):
+            _thumb = config.RADIO_IMG or config.DEFAULT_THUMB
         else:
             _thumb = config.DEFAULT_THUMB
 

@@ -12,8 +12,14 @@
 
 import asyncio
 import re
+import time
 from pyrogram import errors
 from HasiiMusic import app, config, db, lang, logger, preload, queue, yt
+
+RADIO_MAX_RETRIES = 3     # reconnect attempts for a dropped radio stream
+RADIO_RETRY_DELAY = 3     # seconds, multiplied by the attempt number
+RADIO_STABLE_AFTER = 300  # a stream that lasted this long gets fresh attempts
+
 
 class CallQueue:
     def __init__(self, controller):
@@ -31,7 +37,51 @@ class CallQueue:
         except Exception as e:
             logger.error(f"Error in replay for {chat_id}: {e}", exc_info=True)
 
+    async def _reconnect_radio(self, chat_id: int, expected_index: int) -> bool:
+        """
+        A radio stream that ends has dropped, so start it again. Returns False
+        when this isn't a case for reconnecting (the next track should play).
+        """
+        media = queue.get_current(chat_id)
+        if not getattr(media, "is_radio", False) or len(queue.get_queue(chat_id)) > 1:
+            return False
+        if self.controller._track_index.get(chat_id, 0) != expected_index:
+            return False
+
+        now = time.monotonic()
+        if now - media.last_reconnect > RADIO_STABLE_AFTER:
+            media.retries = 0
+        if media.retries >= RADIO_MAX_RETRIES:
+            logger.warning(f"Radio keeps dropping in {chat_id}, giving up")
+            return False
+        media.retries += 1
+        media.last_reconnect = now
+
+        # wait without the lock, so /stop and /play still respond
+        await asyncio.sleep(RADIO_RETRY_DELAY * media.retries)
+
+        async with self.controller.get_lock(chat_id):
+            if queue.get_current(chat_id) is not media or not await db.get_call(chat_id):
+                # stopped or replaced while waiting: nothing to reconnect
+                self.controller._pending_transitions.discard(chat_id)
+                return True
+            if len(queue.get_queue(chat_id)) > 1:
+                return False
+            self.controller._pending_transitions.discard(chat_id)
+            logger.info(f"Reconnecting radio in {chat_id} (attempt {media.retries})")
+            old_panel = media.message_id
+            await self.controller._player._play_media_impl(chat_id, None, media)
+            if old_panel and media.message_id != old_panel:
+                try:
+                    await app.delete_messages(chat_id=chat_id, message_ids=old_panel)
+                except Exception:
+                    pass
+        return True
+
     async def play_next(self, chat_id: int, expected_index: int = None) -> None:
+        # expected_index is only passed when a stream ended by itself (not /skip)
+        if expected_index is not None and await self._reconnect_radio(chat_id, expected_index):
+            return
         lock = self.controller.get_lock(chat_id)
         async with lock:
             self.controller._pending_transitions.discard(chat_id)

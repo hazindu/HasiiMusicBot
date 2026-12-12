@@ -71,6 +71,53 @@ async def auto_delete(message: types.Message, delay: int = 15):
         logger.debug(f"auto_delete: couldnt delete message: {e}")
 
 
+def is_radio(item) -> bool:
+    return getattr(item, "is_radio", False)
+
+
+async def can_interrupt_radio(m: types.Message) -> bool:
+    """Admins, sudo and authorized users may stop the radio for a song."""
+    user_id = m.from_user.id
+    return (
+        user_id == m.chat.id  # anonymous admin
+        or user_id in app.sudoers
+        or await db.is_auth(m.chat.id, user_id)
+        or user_id in await db.get_admins(m.chat.id)
+    )
+
+
+async def fetch_file(file, sent) -> None:
+    """Download the track (sets file.file_path, or leaves it empty on failure)."""
+    if file.file_path:
+        return
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", file.id):
+        try:
+            resolved = await yt.search(file.id, sent.id)
+            if resolved:
+                file.id = resolved.id
+                if resolved.thumbnail:
+                    file.thumbnail = resolved.thumbnail
+                if resolved.duration_sec:
+                    file.duration_sec = resolved.duration_sec
+                    file.duration = resolved.duration
+        except Exception:
+            pass
+    file.file_path = await yt.download(
+        file.id,
+        is_live=file.is_live,
+        video=getattr(file, "video", False),
+    )
+
+
+DOWNLOAD_FAILED = (
+    "<blockquote>❌ Failed to download media.\n\n"
+    "Possible reasons:\n"
+    "• YouTube detected bot activity (update cookies)\n"
+    "• Video is region-blocked or private\n"
+    "• Age-restricted content (requires cookies)</blockquote>"
+)
+
+
 @app.on_message(
     filters.command(
         [
@@ -236,8 +283,20 @@ async def play_hndlr(
         await utils.play_log(m, file.title, file.duration)
 
     file.user = mention
+
+    # A radio station never ends, so a song queued behind it would wait forever
+    radio_on = is_radio(queue.get_current(chat_id)) and await db.get_call(chat_id)
+    if radio_on and (force or await can_interrupt_radio(m)):
+        # Download first: if it fails the radio just keeps playing
+        await fetch_file(file, sent)
+        if not file.file_path:
+            await safe_edit(sent, DOWNLOAD_FAILED)
+            return
+        force = True
+
     if force:
-        queue.force_add(chat_id, file)
+        queue.force_add(
+            chat_id, file, remove=is_radio(queue.get_current(chat_id)))
     else:
         position = queue.add(chat_id, file)  # Returns 0-based index
 
@@ -247,15 +306,21 @@ async def play_hndlr(
             # When call is active, position 0 is currently playing
             # So actual waiting position is: position (e.g., 1st waiting = index 1)
             # Display as 1-based for users: index 1 → "1st in queue"
+            queued_text = m.lang["play_queued"].format(
+                position,  # Shows waiting position: 1, 2, 3...
+                file.url,
+                file.title,
+                file.duration,
+                m.from_user.mention,
+            )
+            if radio_on:
+                queued_text += (
+                    "\n<blockquote>📻 Radio is playing. Your song starts when "
+                    "an admin uses /skip.</blockquote>"
+                )
             await safe_edit(
                 sent,
-                m.lang["play_queued"].format(
-                    position,  # Shows waiting position: 1, 2, 3...
-                    file.url,
-                    file.title,
-                    file.duration,
-                    m.from_user.mention,
-                ),
+                queued_text,
                 reply_markup=buttons.play_queued(
                     chat_id, file.id, m.lang["play_now"]
                 ),
@@ -274,36 +339,12 @@ async def play_hndlr(
 
             return
 
+    await fetch_file(file, sent)
     if not file.file_path:
-        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", file.id):
-            try:
-                resolved = await yt.search(file.id, sent.id)
-                if resolved:
-                    file.id = resolved.id
-                    if resolved.thumbnail:
-                        file.thumbnail = resolved.thumbnail
-                    if resolved.duration_sec:
-                        file.duration_sec = resolved.duration_sec
-                        file.duration = resolved.duration
-            except Exception:
-                pass
-        file.file_path = await yt.download(
-            file.id,
-            is_live=file.is_live,
-            video=getattr(file, "video", False),
-        )
-        if not file.file_path:
-            if not await db.get_call(chat_id):
-                queue.clear(chat_id)
-            await safe_edit(
-                sent,
-                "<blockquote>❌ Failed to download media.\n\n"
-                "Possible reasons:\n"
-                "• YouTube detected bot activity (update cookies)\n"
-                "• Video is region-blocked or private\n"
-                "• Age-restricted content (requires cookies)</blockquote>"
-            )
-            return
+        if not await db.get_call(chat_id):
+            queue.clear(chat_id)
+        await safe_edit(sent, DOWNLOAD_FAILED)
+        return
 
     try:
         await tune.play_media(
