@@ -5,11 +5,28 @@
 # ==============================================================================
 
 from functools import wraps
+from types import SimpleNamespace
 
 from pyrogram import StopPropagation, enums, types
 from pyrogram.errors import ChatSendPlainForbidden, ChatWriteForbidden
 
 from HasiiMusic import app, db
+
+
+def use_anonymous_admin(m: types.Message) -> bool:
+    """
+    An anonymous admin posts as the group itself (no from_user). Only admins can
+    do that, so give the message a stand-in user and treat them as an admin.
+    Messages sent as some other channel are not affected.
+    """
+    sender = getattr(m, "sender_chat", None)
+    if m.from_user or not sender or sender.id != m.chat.id:
+        return False
+    name = "ᴀɴᴏɴʏᴍᴏᴜꜱ ᴀᴅᴍɪɴ"
+    m.from_user = SimpleNamespace(
+        id=m.chat.id, first_name=name, username=None, mention=name
+    )
+    return True
 
 
 def admin_check(func):
@@ -71,7 +88,11 @@ def can_manage_vc(func):
             else update.message.chat.id
         )
 
-        # Skip if no user (channel post or anonymous admin)
+        # Anonymous admins can control playback
+        if isinstance(update, types.Message) and use_anonymous_admin(update):
+            return await func(_, update, *args, **kwargs)
+
+        # Skip if no user (channel post)
         if not update.from_user:
             return
 

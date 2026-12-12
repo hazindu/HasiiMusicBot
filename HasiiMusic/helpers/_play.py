@@ -10,6 +10,7 @@ import asyncio
 from pyrogram import enums, errors, types
 
 from HasiiMusic import app, config, db, queue, spotify, yt
+from ._admins import use_anonymous_admin
 
 
 def checkUB(play):
@@ -24,6 +25,7 @@ def checkUB(play):
             except Exception:
                 return None
         
+        anonymous_admin = use_anonymous_admin(m)
         if not m.from_user:
             await safe_reply(m.lang["play_user_invalid"])
             return
@@ -60,7 +62,7 @@ def checkUB(play):
             return await m.reply_text(m.lang["play_unsupported"])
 
         play_mode = await db.get_play_mode(m.chat.id)
-        if play_mode or force:
+        if (play_mode or force) and not anonymous_admin:
             adminlist = await db.get_admins(m.chat.id)
             if (
                 m.from_user.id not in adminlist
