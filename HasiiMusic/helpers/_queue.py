@@ -5,6 +5,7 @@
 # what's up next using fast double-ended queues.
 # ==============================================================================
 
+import random
 from collections import defaultdict, deque
 from typing import Union
 
@@ -92,6 +93,19 @@ class Queue:
     def clear(self, chat_id: int) -> None:
         self.queues[chat_id].clear()
         self.history[chat_id].clear()
+
+    def shuffle(self, chat_id: int) -> int:
+        """
+        Shuffle the upcoming tracks, leaving the one now playing in place.
+        Returns how many were shuffled (0 if there are fewer than two).
+        """
+        items = list(self.queues[chat_id])
+        upcoming = items[1:]
+        if len(upcoming) < 2:
+            return 0
+        random.shuffle(upcoming)
+        self.queues[chat_id] = deque([items[0], *upcoming])
+        return len(upcoming)
 
     def peek_next(self, chat_id: int, count: int = 2) -> list[MediaItem]:
         if not self.queues[chat_id] or len(self.queues[chat_id]) <= 1:
