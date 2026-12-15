@@ -118,6 +118,22 @@ DOWNLOAD_FAILED = (
 )
 
 
+async def record_play(m: types.Message, file, from_telegram: bool) -> None:
+    """Count the request for /rank. Never allowed to break playback."""
+    if file.is_live:
+        return
+    try:
+        # Files sent in a chat are private to it, so only the user is counted
+        if not from_telegram:
+            await db.add_song_play(m.chat.id, file.id, file.title, file.url)
+        # An anonymous admin (id == chat id) is not a person to rank
+        if m.from_user.id != m.chat.id:
+            await db.add_user_request(
+                m.chat.id, m.from_user.id, m.from_user.first_name)
+    except Exception as e:
+        logger.warning(f"Could not record play for /rank: {e}")
+
+
 @app.on_message(
     filters.command(
         [
@@ -325,6 +341,7 @@ async def play_hndlr(
                     chat_id, file.id, m.lang["play_now"]
                 ),
             )
+            await record_play(m, file, bool(media))
             if tracks:
                 for track in tracks:
                     queue.add(chat_id, track)
@@ -345,6 +362,8 @@ async def play_hndlr(
             queue.clear(chat_id)
         await safe_edit(sent, DOWNLOAD_FAILED)
         return
+
+    await record_play(m, file, bool(media))
 
     try:
         await tune.play_media(

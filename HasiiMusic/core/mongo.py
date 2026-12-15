@@ -87,6 +87,12 @@ class MongoDB:
         self.users = []
         self.usersdb = self.db.users
 
+        # play counts for /rank: across all chats, and per chat
+        self.rank_songsdb = self.db.rank_songs
+        self.rank_usersdb = self.db.rank_users
+        self.rank_chat_songsdb = self.db.rank_chat_songs
+        self.rank_chat_usersdb = self.db.rank_chat_users
+
     async def connect(self) -> None:
         # connect to the database and retry if it fails.
         max_retries = 3
@@ -103,6 +109,11 @@ class MongoDB:
                 await self.authdb.create_index("_id")
                 await self.langdb.create_index("_id")
                 await self.cache.create_index("_id")
+                # /rank sorts by count, so it never has to scan a whole collection
+                for ranks in (self.rank_songsdb, self.rank_usersdb):
+                    await ranks.create_index([("count", -1)])
+                for ranks in (self.rank_chat_songsdb, self.rank_chat_usersdb):
+                    await ranks.create_index([("chat", 1), ("count", -1)])
 
                 await self.load_cache()
                 return # connected successfully
@@ -385,6 +396,41 @@ class MongoDB:
     async def get_sudoers(self) -> list[int]:
         doc = await self.cache.find_one({"_id": "sudoers"})
         return doc.get("user_ids", []) if doc else []
+
+    # RANKING METHODS
+    async def _count(self, everywhere, per_chat, chat_id: int, item_id, info: dict) -> None:
+        update = {"$inc": {"count": 1}, "$set": info}
+        await asyncio.gather(
+            everywhere.update_one({"_id": item_id}, update, upsert=True),
+            per_chat.update_one(
+                {"_id": f"{chat_id}:{item_id}"},
+                {**update, "$setOnInsert": {"chat": chat_id, "item": item_id}},
+                upsert=True,
+            ),
+        )
+
+    async def add_song_play(self, chat_id: int, song_id: str, title: str, url: str) -> None:
+        await self._count(
+            self.rank_songsdb, self.rank_chat_songsdb, chat_id, song_id,
+            {"title": title, "url": url},
+        )
+
+    async def add_user_request(self, chat_id: int, user_id: int, name: str) -> None:
+        await self._count(
+            self.rank_usersdb, self.rank_chat_usersdb, chat_id, user_id, {"name": name}
+        )
+
+    async def top_songs(self, chat_id: int = None, limit: int = 5) -> list[dict]:
+        ranks, query = self.rank_songsdb, {}
+        if chat_id is not None:
+            ranks, query = self.rank_chat_songsdb, {"chat": chat_id}
+        return await ranks.find(query).sort("count", -1).limit(limit).to_list()
+
+    async def top_users(self, chat_id: int = None, limit: int = 5) -> list[dict]:
+        ranks, query = self.rank_usersdb, {}
+        if chat_id is not None:
+            ranks, query = self.rank_chat_usersdb, {"chat": chat_id}
+        return await ranks.find(query).sort("count", -1).limit(limit).to_list()
 
     # USER METHODS
     async def is_user(self, user_id: int) -> bool:
