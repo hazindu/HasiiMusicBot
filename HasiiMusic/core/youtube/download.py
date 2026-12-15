@@ -37,7 +37,7 @@ class Downloader:
         self._soundcloud = SoundCloudFallback(storage_manager)
         # Optional download API, tried before yt-dlp for audio
         self._onegrab = OneGrabApi()
-        self._api_locks: dict[str, asyncio.Lock] = {}
+        self._api_locks: dict[tuple[str, bool], asyncio.Lock] = {}
 
     BOT_BLOCK_COOLDOWN = 300  # seconds
 
@@ -74,8 +74,8 @@ class Downloader:
                 logger.warning(f"Failed to lazily resolve '{video_id}': {e}")
                 return None
 
-        if not is_live and not video and self._onegrab.enabled:
-            result = await self._download_api(video_id)
+        if not is_live and self._onegrab.enabled:
+            result = await self._download_api(video_id, video)
             if result:
                 return result
 
@@ -84,13 +84,13 @@ class Downloader:
             return result
         return await self._soundcloud.fetch(video_id)
 
-    async def _download_api(self, video_id: str) -> Optional[str]:
+    async def _download_api(self, video_id: str, video: bool) -> Optional[str]:
         # One download per video at a time; reuse a file that is already there
-        async with self._api_locks.setdefault(video_id, asyncio.Lock()):
-            cached = self._storage.locate_download_file(video_id, video=False)
+        async with self._api_locks.setdefault((video_id, video), asyncio.Lock()):
+            cached = self._storage.locate_download_file(video_id, video=video)
             if cached and self._storage.is_valid_file(cached):
                 return cached
-            path = await self._onegrab.download(video_id)
+            path = await self._onegrab.download(video_id, video=video)
             if path and not self._storage.is_valid_file(path):
                 self._storage.delete_stub(path)
                 return None

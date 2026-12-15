@@ -263,7 +263,7 @@ ONEGRAB_API_KEY=key1 key2 key3 key4
 - Each request uses a random key; a key that is refused (limit reached/invalid) is skipped for 1 hour and the others are used.
 - When every key is refused the bot falls back to yt-dlp and then SoundCloud.
 - Keys are never written to the logs. Keep them only in `.env`.
-- Leave it empty to disable the API. Video playback always uses yt-dlp.
+- Leave it empty to disable the API. It is used for both audio and video (`/vplay`); live streams always use yt-dlp.
 - Optional: `ONEGRAB_API_URL` (default `https://api.onegrab.fun`), `SOUNDCLOUD_FALLBACK=False` to disable SoundCloud, `YT_PROXY` to route yt-dlp through a proxy.
 
 ---
