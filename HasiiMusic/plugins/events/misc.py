@@ -35,7 +35,8 @@ async def track_time():
                     media = queue.get_current(chat_id)
                     if not media:
                         continue
-                    media.time += 1
+                    # at 1.5x speed, 1.5 seconds of the song pass each second
+                    media.time += getattr(media, "speed", 1.0) or 1.0
                 except Exception as e:
                     # Log error but continue tracking other chats
                     logger.debug(f"track_time error for chat {chat_id}: {e}")

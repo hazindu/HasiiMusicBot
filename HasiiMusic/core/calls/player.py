@@ -75,10 +75,10 @@ class CallPlayer:
         # make sure this is a valid group chat
         try:
             chat = await app.get_chat(chat_id)
-            if chat.type not in [enums.ChatType.SUPERGROUP, enums.ChatType.GROUP]:
+            if chat.type not in [enums.ChatType.SUPERGROUP, enums.ChatType.GROUP, enums.ChatType.CHANNEL]:
                 logger.error(f"Invalid chat type for {chat_id}: {chat.type}")
                 if message:
-                    await message.edit_text("❌ ᴄᴀɴ ᴏɴʟʏ ᴘʟᴀʏ ɪɴ ɢʀᴏᴜᴘꜱ.")
+                    await message.edit_text("❌ ᴄᴀɴ ᴏɴʟʏ ᴘʟᴀʏ ɪɴ ɢʀᴏᴜᴘꜱ ᴀɴᴅ ᴄʜᴀɴɴᴇʟꜱ.")
                 return
         except errors.RPCError as e:
             raise
@@ -89,6 +89,12 @@ class CallPlayer:
             ffmpeg_params = f"-ss {seek_time} -probesize 10M -analyzeduration 5M -rtbufsize 5M -fflags +genpts+igndts"
         else:
             ffmpeg_params = "-probesize 10M -analyzeduration 5M -rtbufsize 5M -fflags +genpts+igndts -sync ext"
+
+        # /speed: tempo filter on the audio command only (after the input).
+        # -ss above still seeks in the original file's seconds.
+        speed = getattr(media, "speed", 1.0) or 1.0
+        if speed != 1.0 and not getattr(media, "video", False):
+            ffmpeg_params += f" --audio -atmid -af atempo={speed}"
 
         is_video = getattr(media, "video", False)
         video_flags = (
