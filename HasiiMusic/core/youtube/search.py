@@ -12,6 +12,7 @@
 
 import re
 import asyncio
+import logging
 from dataclasses import replace
 
 import aiohttp
@@ -21,6 +22,13 @@ from py_yt import Playlist, VideosSearch
 from HasiiMusic import logger
 from HasiiMusic.helpers import Track, utils
 from .network import ytdlp_network_opts
+
+# py-yt-search logs a full traceback for every failed try. A failed search
+# already falls back to yt-dlp, so keep those logs out of the console.
+logging.getLogger("py_yt").setLevel(logging.CRITICAL)
+
+# py-yt-search retries 3 times with long timeouts; wait at most this long
+PYYT_TIMEOUT = 8
 
 # Video ID inside any YouTube link form we accept
 _VIDEO_ID_RE = re.compile(
@@ -100,7 +108,9 @@ class Searcher:
     @staticmethod
     async def _pyyt_results(query: str, limit: int) -> list[dict]:
         try:
-            results = await VideosSearch(query, limit=limit).next()
+            results = await asyncio.wait_for(
+                VideosSearch(query, limit=limit).next(), PYYT_TIMEOUT
+            )
             return [r for r in (results or {}).get("result", []) if r.get("id")]
         except Exception as e:
             logger.debug(f"py-yt-search failed for '{query}': {e}")
