@@ -232,5 +232,8 @@
   "cplay_unreachable": "<blockquote>❌ मुझे वह चैनल नहीं मिल रहा। सुनिश्चित करें कि वह मौजूद है और मैं वहाँ एडमिन हूँ।</blockquote>",
   "cplay_bot_not_admin": "<blockquote>❌ मुझे चैनल में एडमिन होना चाहिए (वॉइस चैट मैनेज करना, यूज़र्स को जोड़ना और मैसेज पोस्ट करना अनुमतियों के साथ)।</blockquote>",
   "cplay_user_not_admin": "<blockquote>❌ केवल उस चैनल का एडमिन ही उसे इस ग्रुप से लिंक कर सकता है।</blockquote>",
-  "cplay_anon": "<blockquote>❌ अनाम एडमिन चैनल लिंक नहीं कर सकते। कमांड अपने खुद के अकाउंट से भेजें।</blockquote>"
+  "cplay_anon": "<blockquote>❌ अनाम एडमिन चैनल लिंक नहीं कर सकते। कमांड अपने खुद के अकाउंट से भेजें।</blockquote>",
+  "couple_text": "<blockquote>💞 <b>आज का जोड़ा</b>\n\n{0} ❤️ {1}\n\n💘 मैच: {2}%\nकल नया जोड़ा मिलेगा!</blockquote>",
+  "couple_few": "<blockquote>❌ जोड़ा चुनने के लिए यहाँ पर्याप्त सदस्य नहीं हैं।</blockquote>",
+  "couple_error": "<blockquote>❌ मैं इस ग्रुप के सदस्य नहीं देख पा रहा। मुझे एडमिन बनाएं और फिर कोशिश करें।</blockquote>"
 }

@@ -232,5 +232,8 @@
   "cplay_unreachable": "<blockquote>❌ Saya tidak dapat menemui saluran itu. Pastikan ia wujud dan saya ialah admin di sana.</blockquote>",
   "cplay_bot_not_admin": "<blockquote>❌ Saya mesti menjadi admin di saluran (dengan kebenaran Urus Sembang Suara, Jemput Pengguna dan Hantar Mesej).</blockquote>",
   "cplay_user_not_admin": "<blockquote>❌ Hanya admin saluran itu boleh memautkannya kepada kumpulan ini.</blockquote>",
-  "cplay_anon": "<blockquote>❌ Admin tanpa nama tidak boleh memautkan saluran. Hantar arahan daripada akaun anda sendiri.</blockquote>"
+  "cplay_anon": "<blockquote>❌ Admin tanpa nama tidak boleh memautkan saluran. Hantar arahan daripada akaun anda sendiri.</blockquote>",
+  "couple_text": "<blockquote>💞 <b>Pasangan hari ini</b>\n\n{0} ❤️ {1}\n\n💘 Padanan: {2}%\nPasangan baharu esok!</blockquote>",
+  "couple_few": "<blockquote>❌ Tidak cukup ahli di sini untuk memilih pasangan.</blockquote>",
+  "couple_error": "<blockquote>❌ Saya tidak dapat melihat ahli kumpulan ini. Jadikan saya admin dan cuba lagi.</blockquote>"
 }
