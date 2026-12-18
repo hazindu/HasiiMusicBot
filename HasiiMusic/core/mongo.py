@@ -94,6 +94,7 @@ class MongoDB:
         self.usersdb = self.db.users
 
         # play counts for /rank: across all chats, and per chat
+        self.couplesdb = self.db.couples  # one document per group: today's couple
         self.rank_songsdb = self.db.rank_songs
         self.rank_usersdb = self.db.rank_users
         self.rank_chat_songsdb = self.db.rank_chat_songs
@@ -457,6 +458,18 @@ class MongoDB:
             self.users.extend([user["_id"] async for user in self.usersdb.find()])
         return self.users
 
+
+    # COUPLE OF THE DAY
+    async def get_couple(self, chat_id: int, day: str) -> dict | None:
+        doc = await self.couplesdb.find_one({"_id": chat_id})
+        return doc if doc and doc.get("day") == day else None
+
+    async def save_couple(self, chat_id: int, day: str, pair: list, percent: int) -> None:
+        await self.couplesdb.update_one(
+            {"_id": chat_id},
+            {"$set": {"day": day, "pair": pair, "percent": percent}},
+            upsert=True,
+        )
 
     # CHANNEL PLAY METHODS
     def msg_chat(self, chat_id: int) -> int:

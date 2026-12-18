@@ -232,5 +232,8 @@
   "cplay_unreachable": "<blockquote>❌ Hindi ko mahanap ang channel na iyon. Siguraduhing umiiral ito at admin ako roon.</blockquote>",
   "cplay_bot_not_admin": "<blockquote>❌ Kailangan kong maging admin sa channel (na may pahintulot na Manage Voice Chats, Invite Users at Post Messages).</blockquote>",
   "cplay_user_not_admin": "<blockquote>❌ Admin lang ng channel na iyon ang maaaring mag-link nito sa grupong ito.</blockquote>",
-  "cplay_anon": "<blockquote>❌ Hindi makakapag-link ng channel ang mga anonymous admin. Ipadala ang command mula sa sarili mong account.</blockquote>"
+  "cplay_anon": "<blockquote>❌ Hindi makakapag-link ng channel ang mga anonymous admin. Ipadala ang command mula sa sarili mong account.</blockquote>",
+  "couple_text": "<blockquote>💞 <b>Couple of the day</b>\n\n{0} ❤️ {1}\n\n💘 Match: {2}%\nBagong couple bukas!</blockquote>",
+  "couple_few": "<blockquote>❌ Kulang ang mga miyembro dito para pumili ng couple.</blockquote>",
+  "couple_error": "<blockquote>❌ Hindi ko makita ang mga miyembro ng grupong ito. Gawin akong admin at subukan ulit.</blockquote>"
 }
