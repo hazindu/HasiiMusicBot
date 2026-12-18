@@ -110,13 +110,13 @@ class CallControls:
             media.time = seconds
 
             try:
-                msg = await app.get_messages(chat_id, media.message_id)
+                msg = await app.get_messages(db.msg_chat(chat_id), media.message_id)
             except Exception:
                 msg = None
 
             if not msg:
                 _lang = await lang.get_lang(chat_id)
-                msg = await app.send_message(chat_id=chat_id, text=_lang["seeking"])
+                msg = await app.send_message(chat_id=db.msg_chat(chat_id), text=_lang["seeking"])
 
             await self.controller._player._play_media_impl(chat_id, msg, media, seek_time=seconds)
             return True

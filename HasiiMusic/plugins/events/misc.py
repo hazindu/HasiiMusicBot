@@ -112,7 +112,7 @@ async def update_timer(length=10):
                     timer_text = f"{played_time} {timer_bar} {total_time}"
 
                 await app.edit_message_reply_markup(
-                    chat_id=chat_id,
+                    chat_id=db.msg_chat(chat_id),
                     message_id=message_id,
                     reply_markup=buttons.controls(
                         chat_id=chat_id, timer=timer_text, remove=remove),
@@ -194,7 +194,7 @@ async def vc_watcher(sleep=15):
                                 current_media = queue.get_current(chat_id)
                                 if current_media and current_media.message_id:
                                     sent = await app.edit_message_reply_markup(
-                                        chat_id=chat_id,
+                                        chat_id=db.msg_chat(chat_id),
                                         message_id=current_media.message_id,
                                         reply_markup=buttons.controls(
                                             chat_id=chat_id, status=_lang["stopped"], remove=True

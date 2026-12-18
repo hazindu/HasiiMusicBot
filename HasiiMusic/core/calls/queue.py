@@ -32,7 +32,7 @@ class CallQueue:
 
             media = queue.get_current(chat_id)
             _lang = await lang.get_lang(chat_id)
-            msg = await app.send_message(chat_id=chat_id, text=_lang["play_again"])
+            msg = await app.send_message(chat_id=db.msg_chat(chat_id), text=_lang["play_again"])
             await self.controller.play_media(chat_id, msg, media)
         except Exception as e:
             logger.error(f"Error in replay for {chat_id}: {e}", exc_info=True)
@@ -73,7 +73,7 @@ class CallQueue:
             await self.controller._player._play_media_impl(chat_id, None, media)
             if old_panel and media.message_id != old_panel:
                 try:
-                    await app.delete_messages(chat_id=chat_id, message_ids=old_panel)
+                    await app.delete_messages(chat_id=db.msg_chat(chat_id), message_ids=old_panel)
                 except Exception:
                     pass
         return True
@@ -117,7 +117,7 @@ class CallQueue:
                 if media:
                     _lang = await lang.get_lang(chat_id)
                     try:
-                        msg = await app.send_message(chat_id=chat_id, text=_lang["play_again"])
+                        msg = await app.send_message(chat_id=db.msg_chat(chat_id), text=_lang["play_again"])
                         await self.controller._player._play_media_impl(chat_id, msg, media)
                     except errors.ChannelPrivate:
                         logger.warning(
@@ -143,7 +143,7 @@ class CallQueue:
                     first_track = all_items[0]
                     _lang = await lang.get_lang(chat_id)
                     try:
-                        msg = await app.send_message(chat_id=chat_id, text="🔁 Looping queue...")
+                        msg = await app.send_message(chat_id=db.msg_chat(chat_id), text="🔁 Looping queue...")
                         if not first_track.file_path:
                             is_live = getattr(first_track, 'is_live', False)
                             lock = self.controller.get_lock(chat_id)
@@ -176,7 +176,7 @@ class CallQueue:
             try:
                 if media and media.message_id:
                     await app.delete_messages(
-                        chat_id=chat_id,
+                        chat_id=db.msg_chat(chat_id),
                         message_ids=media.message_id,
                         revoke=True,
                     )
@@ -190,7 +190,7 @@ class CallQueue:
                     _lang = await lang.get_lang(chat_id)
                     try:
                         await app.send_message(
-                            chat_id=chat_id,
+                            chat_id=db.msg_chat(chat_id),
                             text=_lang.get(
                                 "queue_end_message", "✅ Queue finished. Stream ended automatically.")
                         )
@@ -254,7 +254,7 @@ class CallQueue:
                     return
 
             try:
-                msg = await app.send_message(chat_id=chat_id, text=_lang["play_next"])
+                msg = await app.send_message(chat_id=db.msg_chat(chat_id), text=_lang["play_next"])
             except errors.FloodWait as fw:
                 # keep playback running even if the status message hits FloodWait
                 logger.warning(

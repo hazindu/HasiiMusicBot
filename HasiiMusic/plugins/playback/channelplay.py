@@ -127,6 +127,8 @@ async def _channel_command(_, m: types.Message):
     except Exception:
         return await m.reply_text(m.lang["cplay_unreachable"])
 
+    # the now-playing panel and its buttons belong in this group, not the channel
+    db.panel_chats[channel.id] = m.chat.id
     await _handlers()[name](app, ChannelCommand(m, channel, [name] + m.command[1:]))
 
 

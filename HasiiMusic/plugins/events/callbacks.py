@@ -92,7 +92,12 @@ async def _controls(_, query: types.CallbackQuery):
     elif await db.is_auth(chat_id, user_id):
         has_permission = True
     else:
+        # for a channel call, the admins of the group it is controlled from count too
         admins = await db.get_admins(chat_id)
+        group_id = db.msg_chat(chat_id)
+        if group_id != chat_id:
+            admins = admins + await db.get_admins(group_id)
+            has_permission = await db.is_auth(group_id, user_id)
         if user_id in admins:
             has_permission = True
     
@@ -164,14 +169,14 @@ async def _controls(_, query: types.CallbackQuery):
         queue.force_add(chat_id, media, remove=pos)
         try:
             await app.delete_messages(
-                chat_id=chat_id, message_ids=[
+                chat_id=db.msg_chat(chat_id), message_ids=[
                     m_id, media.message_id], revoke=True
             )
             media.message_id = None
         except:
             pass
 
-        msg = await app.send_message(chat_id=chat_id, text=query.lang["play_next"])
+        msg = await app.send_message(chat_id=db.msg_chat(chat_id), text=query.lang["play_next"])
         if not media.file_path:
             media.file_path = await yt.download(
                 media.id,

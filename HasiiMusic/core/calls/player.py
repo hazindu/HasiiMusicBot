@@ -263,7 +263,7 @@ class CallPlayer:
                 lock.release()
                 try:
                     sent_photo = await self.controller._utils.send_photo_with_retry(
-                        chat_id=chat_id,
+                        chat_id=db.msg_chat(chat_id),
                         photo=_thumb,
                         caption=text,
                         reply_markup=keyboard,

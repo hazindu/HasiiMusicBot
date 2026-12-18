@@ -86,6 +86,8 @@ class MongoDB:
 
         # group id -> channel id (0 = channel play turned off)
         self.channel_links = {}
+        # channel id -> group whose chat shows the channel's now-playing panel
+        self.panel_chats = {}
         self.channelplaydb = self.db.channelplay
 
         self.users = []
@@ -457,6 +459,11 @@ class MongoDB:
 
 
     # CHANNEL PLAY METHODS
+    def msg_chat(self, chat_id: int) -> int:
+        """Where the bot's messages for this call go. A channel call posts its
+        now-playing panel in the group it was started from; others use chat_id."""
+        return self.panel_chats.get(chat_id, chat_id)
+
     async def get_channel_play(self, chat_id: int) -> int | None:
         """Channel set for a group: its id, 0 if turned off, None if not set."""
         if chat_id not in self.channel_links:
