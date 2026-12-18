@@ -30,7 +30,9 @@ def checkUB(play):
             await safe_reply(m.lang["play_user_invalid"])
             return
 
-        if m.chat.type != enums.ChatType.SUPERGROUP:
+        # /cplay already checked the user in the group, so the channel may be a channel
+        channel_play = getattr(m, "channel_play", False)
+        if m.chat.type != enums.ChatType.SUPERGROUP and not channel_play:
             await safe_reply(m.lang["play_chat_invalid"])
             return await app.leave_chat(m.chat.id)
 
@@ -62,7 +64,7 @@ def checkUB(play):
             return await m.reply_text(m.lang["play_unsupported"])
 
         play_mode = await db.get_play_mode(m.chat.id)
-        if (play_mode or force) and not anonymous_admin:
+        if (play_mode or force) and not anonymous_admin and not channel_play:
             adminlist = await db.get_admins(m.chat.id)
             if (
                 m.from_user.id not in adminlist

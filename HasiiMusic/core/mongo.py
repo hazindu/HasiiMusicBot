@@ -84,6 +84,10 @@ class MongoDB:
         self.play_mode = []
         self.playmodedb = self.db.play
 
+        # group id -> channel id (0 = channel play turned off)
+        self.channel_links = {}
+        self.channelplaydb = self.db.channelplay
+
         self.users = []
         self.usersdb = self.db.users
 
@@ -451,6 +455,23 @@ class MongoDB:
             self.users.extend([user["_id"] async for user in self.usersdb.find()])
         return self.users
 
+
+    # CHANNEL PLAY METHODS
+    async def get_channel_play(self, chat_id: int) -> int | None:
+        """Channel set for a group: its id, 0 if turned off, None if not set."""
+        if chat_id not in self.channel_links:
+            doc = await self.channelplaydb.find_one({"_id": chat_id})
+            self.channel_links[chat_id] = doc["channel"] if doc else None
+        return self.channel_links[chat_id]
+
+    async def set_channel_play(self, chat_id: int, channel_id: int | None) -> None:
+        if channel_id is None:
+            await self.channelplaydb.delete_one({"_id": chat_id})
+        else:
+            await self.channelplaydb.update_one(
+                {"_id": chat_id}, {"$set": {"channel": channel_id}}, upsert=True
+            )
+        self.channel_links[chat_id] = channel_id
 
     async def load_cache(self) -> None:
         

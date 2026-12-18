@@ -75,10 +75,10 @@ class CallPlayer:
         # make sure this is a valid group chat
         try:
             chat = await app.get_chat(chat_id)
-            if chat.type not in [enums.ChatType.SUPERGROUP, enums.ChatType.GROUP]:
+            if chat.type not in [enums.ChatType.SUPERGROUP, enums.ChatType.GROUP, enums.ChatType.CHANNEL]:
                 logger.error(f"Invalid chat type for {chat_id}: {chat.type}")
                 if message:
-                    await message.edit_text("❌ ᴄᴀɴ ᴏɴʟʏ ᴘʟᴀʏ ɪɴ ɢʀᴏᴜᴘꜱ.")
+                    await message.edit_text("❌ ᴄᴀɴ ᴏɴʟʏ ᴘʟᴀʏ ɪɴ ɢʀᴏᴜᴘꜱ ᴀɴᴅ ᴄʜᴀɴɴᴇʟꜱ.")
                 return
         except errors.RPCError as e:
             raise
