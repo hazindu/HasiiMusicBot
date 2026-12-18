@@ -307,53 +307,70 @@ bash start
 
 ---
 
-## Docker
+## Docker (recommended)
 
-Build the Docker image.
+Docker keeps the bot running for you: it restarts after a crash or a server reboot, and the setup is the same on every server.
 
-```bash
-docker build -t hasiimusicbot:latest .
-```
-
-Run the container.
+**1. Install Docker** (Ubuntu, once). Skip this if `docker compose version` already works.
 
 ```bash
-docker run -d \
-  --restart unless-stopped \
-  --env-file .env \
-  -v ./HasiiMusic/cookies:/app/HasiiMusic/cookies \
-  -v ./downloads:/app/downloads \
-  --name hasiimusicbot \
-  hasiimusicbot:latest
+curl -fsSL https://get.docker.com | sh
 ```
 
----
+**2. Get the code and create your `.env`.**
 
-## Docker Compose
+```bash
+git clone https://github.com/hazindu/HasiiMusicBot.git
+cd HasiiMusicBot
+cp sample.env .env
+nano .env
+```
 
-Deploy using Docker Compose.
+Every line in `.env` must be `KEY=VALUE`, a `#` comment or empty. Docker is stricter than Python here: a stray line such as a shell command stops it from starting.
+
+**3. Start the bot.** The first build takes a few minutes.
 
 ```bash
 docker compose up -d --build
 ```
 
-View container logs.
+**4. Check that it works.**
 
 ```bash
+docker compose ps
 docker compose logs -f
 ```
 
-Stop the services.
+Look for `Bot started successfully` in the log. `Ctrl+C` only stops watching; the bot keeps running.
 
-```bash
-docker compose down
-```
+### Everyday commands
 
-Restart the services.
+| What | Command |
+|---|---|
+| Watch the log | `docker compose logs -f` |
+| Restart | `docker compose restart` |
+| Stop | `docker compose down` |
+| Update to the latest code | `git pull && docker compose up -d --build` |
+| Is it running? | `docker compose ps` |
+| Remove old, unused images | `docker image prune -f` |
 
-```bash
-docker compose restart
-```
+### What stays on the server
+Downloaded songs (`downloads/`) and cookies (`HasiiMusic/cookies/`) are kept on the server and reused after a rebuild, so songs you played before are not downloaded again. Your `.env` stays too. If you use the radio, put your `radio.py` in `HasiiMusic/plugins/playback/` before you build.
+
+### Moving from tmux to Docker
+Stop the old bot first (`tmux kill-session -t HasiiMusic`). Two copies on the same Telegram sessions will fight each other.
+
+---
+
+## Auto Deploy (GitHub Actions)
+
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) updates the server every time you push to `main` (or when you run it by hand from the **Actions** tab). It connects to the server, pulls `main`, and runs `docker compose up -d --build`.
+
+Setup, once:
+
+1. Finish the Docker steps above on the server, with the repo in `~/HasiiMusicBot` and a working `.env`.
+2. In the GitHub repo open **Settings → Environments → production** and add these secrets: `HOST`, `USERNAME`, `PASSWORD`, `PORT` (your server's SSH details).
+3. Push to `main`. The deploy shows up in the **Actions** tab.
 
 ---
 

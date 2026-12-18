@@ -1,37 +1,49 @@
 name: Deploy to Server
 
+# Runs the bot in Docker on the VPS. Every push to main (or a manual run from
+# the Actions tab) pulls the code on the server and rebuilds the container.
+# The server needs: Docker with the compose plugin, the repo cloned in
+# ~/HasiiMusicBot and a .env file there (see the README, "Docker").
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
+
+# never run two deploys at the same time
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - name: Deploying to VPS via tmux
-        uses: appleboy/ssh-action@master
+      - name: Deploy to the VPS with Docker
+        uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USERNAME }}
           password: ${{ secrets.PASSWORD }}
           port: ${{ secrets.PORT }}
+          command_timeout: 30m  # the first build downloads a lot
           script: |
-            # 1. Kill existing tmux session
-            tmux kill-session -t HasiiMusic || true
-            
-            # 2. Create a new detached tmux session
-            tmux new-session -d -s HasiiMusic
-            
-            # 3. Send commands to tmux session
-            tmux send-keys -t HasiiMusic 'cd ~/HasiiMusicBot' C-m
-            tmux send-keys -t HasiiMusic 'source hasiimusic/bin/activate' C-m
-            tmux send-keys -t HasiiMusic 'git checkout main' C-m
-            tmux send-keys -t HasiiMusic 'git fetch --all' C-m
-            tmux send-keys -t HasiiMusic 'git reset --hard origin/main' C-m
-            tmux send-keys -t HasiiMusic 'git pull origin main' C-m
-            tmux send-keys -t HasiiMusic 'pip uninstall -r requirements.txt -y' C-m
-            tmux send-keys -t HasiiMusic 'pip install --no-cache-dir -r requirements.txt' C-m
-            tmux send-keys -t HasiiMusic 'clear' C-m
-            tmux send-keys -t HasiiMusic 'bash start' C-m
+            set -e
+
+            # Stop the old tmux bot if it is still running (from before Docker)
+            tmux kill-session -t HasiiMusic 2>/dev/null || true
+
+            cd ~/HasiiMusicBot
+            git fetch --all
+            git checkout main
+            git reset --hard origin/main
+
+            # Rebuild and restart; --remove-orphans removes containers of
+            # services that are no longer in docker-compose.yml (old warp / bgutil)
+            docker compose up -d --build --remove-orphans
+
+            # Delete the images left over from earlier builds
+            docker image prune -f
+
+            docker compose ps
