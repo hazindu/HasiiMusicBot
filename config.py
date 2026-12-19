@@ -70,9 +70,6 @@ class Config:
         # bgutil PO token provider server, e.g. http://bgutil-provider:4416
         self.POT_PROVIDER_URL: str = getenv("POT_PROVIDER_URL", "").strip()
 
-        # Play the song from SoundCloud when YouTube refuses the download
-        self.SOUNDCLOUD_FALLBACK: bool = self._str_to_bool(getenv("SOUNDCLOUD_FALLBACK", "True"))
-
         # OPTIONAL DOWNLOAD API (key from @FallenApiBot), tried before yt-dlp
         self.ONEGRAB_API_KEY: str = getenv("ONEGRAB_API_KEY", "").strip()
         self.ONEGRAB_API_URL: str = getenv("ONEGRAB_API_URL", "https://api.onegrab.fun").strip()

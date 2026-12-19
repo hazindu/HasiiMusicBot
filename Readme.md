@@ -241,7 +241,6 @@ YouTube often blocks datacenter/VPS IPs with *"Sign in to confirm you're not a b
 1. **Cache** – a file already in `downloads/`
 2. **OneGrab API** – used only when `ONEGRAB_API_KEY` is set; YouTube never sees your server
 3. **yt-dlp + cookies** – set `COOKIE_URL` (or use the sudo `/cookies` command)
-4. **SoundCloud** – automatic match by title and duration when YouTube refuses
 
 The bot does not need PO tokens, WARP or Docker helpers for this.
 
@@ -261,10 +260,10 @@ ONEGRAB_API_KEY=key1 key2 key3 key4
 ```
 
 - Each request uses a random key; a key that is refused (limit reached/invalid) is skipped for 1 hour and the others are used.
-- When every key is refused the bot falls back to yt-dlp and then SoundCloud.
+- When every key is refused the bot falls back to yt-dlp.
 - Keys are never written to the logs. Keep them only in `.env`.
 - Leave it empty to disable the API. It is used for both audio and video (`/vplay`); live streams always use yt-dlp.
-- Optional: `ONEGRAB_API_URL` (default `https://api.onegrab.fun`), `SOUNDCLOUD_FALLBACK=False` to disable SoundCloud, `YT_PROXY` to route yt-dlp through a proxy.
+- Optional: `ONEGRAB_API_URL` (default `https://api.onegrab.fun`), `YT_PROXY` to route yt-dlp through a proxy.
 
 ---
 

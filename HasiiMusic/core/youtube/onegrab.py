@@ -3,7 +3,7 @@
 # ==============================================================================
 # Fetches YouTube audio and video through the OneGrab API instead of yt-dlp, so YouTube
 # never sees this server. Used only when ONEGRAB_API_KEY is set; if it fails
-# the bot falls back to yt-dlp (then SoundCloud, for audio).
+# the bot falls back to yt-dlp.
 # Get a key from @FallenApiBot on Telegram. ONEGRAB_API_KEY may list several
 # keys (space or comma separated); each request picks one of them at random.
 #
@@ -48,7 +48,7 @@ class OneGrabApi:
         if self.keys:
             logger.info(
                 f"🎵 OneGrab download API enabled with {len(self.keys)} key(s) "
-                "(yt-dlp and SoundCloud as fallback)."
+                "(yt-dlp as fallback)."
             )
 
     def _usable_keys(self, video: bool = False) -> list[str]:

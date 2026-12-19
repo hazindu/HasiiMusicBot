@@ -18,7 +18,6 @@ from typing import Optional
 import yt_dlp
 from HasiiMusic import config, logger
 from .network import ytdlp_network_opts
-from .soundcloud import SoundCloudFallback
 from .onegrab import OneGrabApi
 
 class Downloader:
@@ -33,8 +32,6 @@ class Downloader:
         # video_id -> time YouTube last refused it with the bot check.
         # Retrying right away only gets the IP/cookies flagged faster.
         self._bot_blocked: dict[str, float] = {}
-        # Used when YouTube refuses an audio download
-        self._soundcloud = SoundCloudFallback(storage_manager)
         # Optional download API, tried before yt-dlp for audio
         self._onegrab = OneGrabApi()
         self._api_locks: dict[tuple[str, bool], asyncio.Lock] = {}
@@ -79,10 +76,7 @@ class Downloader:
             if result:
                 return result
 
-        result = await self._download_youtube(video_id, is_live, video)
-        if result or is_live or video:
-            return result
-        return await self._soundcloud.fetch(video_id)
+        return await self._download_youtube(video_id, is_live, video)
 
     async def _download_api(self, video_id: str, video: bool) -> Optional[str]:
         # One download per video at a time; reuse a file that is already there
